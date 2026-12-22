@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--card:#fffaf3;--line:#e6d3bd;--tan:#d5b894;--cam:#b07d4f;--br:#8a5a3b;--ink:#4a3426;--soft:#f1e3d3}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Nunito,sans-serif;color:var(--ink);background:linear-gradient(#ecd9c3,#fffaf3 360px) no-repeat #f5ebe0;min-height:100vh}
+header{text-align:center;padding:22px 16px 6px}.ar{font-family:Amiri,serif;font-size:2rem;color:var(--br)}header p{margin:0;color:var(--cam);font-weight:700}
+main{max-width:640px;margin:0 auto;padding:12px 16px 48px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 8px 24px rgba(138,90,59,.15);margin-bottom:16px}
+h2,h3{margin:.2em 0 .6em}label{display:block;margin:12px 0 4px;font-weight:700}
+input,textarea,select{width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:12px 18px;background:var(--cam);color:#fff;cursor:pointer;margin:4px 4px 4px 0;box-shadow:0 3px 0 var(--br)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #e0a84a;outline-offset:2px}
+.err,.warn{color:#b3392b}.meta{color:#8d7360;font-size:.9rem}
+.tabs{display:flex;gap:4px;margin:8px 0 14px;background:var(--soft);padding:5px;border-radius:16px}.tabs button{flex:1;background:transparent;color:var(--ink);padding:10px 2px;margin:0;font-size:.8rem;box-shadow:none}.tabs .on{background:#fff;color:var(--br)}
+.cm{border:1.5px solid var(--line);border-radius:16px;padding:10px 14px;margin:10px 0;background:#fff}.cm.pin{background:var(--soft);border-color:var(--tan)}.rp{margin:8px 0 0 10px;padding-left:12px;border-inline-start:3px solid var(--tan)}
+.cm p{margin:4px 0}.link{background:none;color:var(--br);padding:2px 0;margin:0 12px 0 0;box-shadow:none;text-decoration:underline}
+</style></head><body>
+<header><div class="ar">وَقْفَةٌ مَعَ آيَة</div><p>Admin</p></header><main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),T=()=>$('#tb'),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const D=x=>new Date(x).toLocaleDateString('en-CA');
+const sb=supabase.createClient(CFG.URL,CFG.KEY);let lessons=[],cid=null;
+async function boot(){const {data:{session}}=await sb.auth.getSession();session?home():login()}
+function login(){app.innerHTML='<div class=card><h2>Admin login</h2><input id=em type=email placeholder=Email autocomplete=username><p></p><input id=pw type=password placeholder=Password autocomplete=current-password><p id=err class=err></p><button onclick=go()>Log in</button></div>'}
+async function go(){const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error){$('#err').textContent='Wrong email or password.';return}home()}
+function home(){app.innerHTML='<div class=tabs><button data-t=ls>Lessons</button><button data-t=cm>Comments</button><button data-t=nt>Notes</button><button data-t=lr>Learners</button><button id=lo>Log out</button></div><div id=tb></div>';
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));({ls,cm,nt,lr})[b.dataset.t]()});
+ $('#lo').onclick=()=>sb.auth.signOut().then(login);document.querySelector('[data-t]').click()}
+const ytid=u=>{u=u.trim();const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);return m?m[1]:/^[\w-]{11}$/.test(u)?u:null};
+function parse(t){const out=[];let c=null,last=null;
+ for(let ln of t.split(/\r?\n/)){ln=ln.trim().replace(/^[*#>\s]+|\*+$/g,'');if(!ln)continue;let m;
+  if(m=ln.match(/^(?:question\s*)?\d+\s*[\.\):\-]\s*(.+)/i)){c={q:m[1],options:[],answer:-1,explanation:''};out.push(c);last='q'}
+  else if(c&&(m=ln.match(/^(?:correct\s*answer|answer|correct|ഉത്തരം)\s*[:\-]\s*\(?([A-F])\b/i))){c.answer=m[1].toUpperCase().charCodeAt(0)-65;last=null}
+  else if(c&&(m=ln.match(/^(?:explanation|rationale|why|വിശദീകരണം)\s*[:\-]\s*(.+)/i))){c.explanation=m[1];last='e'}
+  else if(c&&(m=ln.match(/^\(?([A-F])[\)\.:]\s*(.+)/i))){c.options[m[1].toUpperCase().charCodeAt(0)-65]=m[2];last='o'}
+  else if(c&&last==='q')c.q+=' '+ln;else if(c&&last==='e')c.explanation+=' '+ln}
+ return out.filter(x=>x.q&&x.options.filter(Boolean).length>=2&&x.answer>=0&&x.options[x.answer])}
+/* lessons */
+async function ls(){const {data}=await sb.from('lessons').select('*').order('day');lessons=data||[];const nxt=lessons.find(l=>!l.published);
+ T().innerHTML=`<div class=card><h2>Add videos</h2><p class=meta>Paste YouTube links, one per line. They are added as locked days.</p><label>First day number</label><input id=bd type=number min=1 value=${(lessons.at(-1)?.day||0)+1}><textarea id=bl rows=6 placeholder="https://youtu.be/..."></textarea><button onclick=bulk()>Add videos</button><p id=bm class=meta></p></div>
+ <div class=card><h2>Unlock</h2><p class=meta>${nxt?`Next locked: Day ${nxt.day}`:'Nothing is locked.'}</p>${nxt?`<button onclick="tg(${nxt.id},true)">Unlock Day ${nxt.day}</button>`:''}</div>
+ <div class=card><h2>Edit a day and add its quiz</h2><label>Day</label><select id=ed onchange=fill()>${lessons.map(l=>`<option value=${l.id}>Day ${l.day}${l.published?'':' (locked)'}</option>`).join('')}</select>
+ <label>Title (for search, add the ayah numbers)</label><input id=t><label>Ayah in Arabic</label><textarea id=a rows=3 dir=rtl></textarea><label>Ayah reference</label><input id=r placeholder="Al-Baqarah 2:5-6">
+ <label>Quiz from NotebookLM (paste)</label><textarea id=qz rows=9 placeholder="1. Question text&#10;A) option&#10;B) option&#10;C) option&#10;D) option&#10;Answer: B"></textarea>
+ <label>Malayalam quiz (optional)</label><textarea id=qm rows=9></textarea>
+ <p id=pv class=meta></p><button onclick=prev()>Check quiz</button><button onclick=save()>Save</button><p id=msg class=meta></p></div><h3>All days</h3>`+(lessons.map(l=>`<div class=cm><b>Day ${l.day}</b> ${esc(l.title)}${l.published?'':' <small>(locked)</small>'}<p><button class=link onclick="tg(${l.id},${!l.published})">${l.published?'Lock':'Unlock'}</button><button class=link onclick="del(${l.id})">Delete</button></p></div>`).join('')||'<p class=meta>No videos yet.</p>');fill()}
+function fill(){const l=lessons.find(x=>x.id==$('#ed').value);if(!l)return;$('#t').value=l.title;$('#a').value=l.ayah_ar||'';$('#r').value=l.ayah_ref||''}
+async function bulk(){const d0=+$('#bd').value,m=$('#bm'),ids=$('#bl').value.split(/\r?\n/).map(ytid).filter(Boolean);
+ if(!ids.length){m.textContent='No valid YouTube links found.';return}
+ const rows=ids.map((y,k)=>({day:d0+k,title:`Day ${d0+k}`,youtube_id:y,published:false}));
+ const {error}=await sb.from('lessons').upsert(rows,{onConflict:'day',ignoreDuplicates:true});m.textContent=error?'Failed: '+error.message:`Added ${rows.length} videos (existing days were skipped).`;if(!error)setTimeout(ls,1000)}
+function prev(){const x=parse($('#qz').value).length,y=parse($('#qm').value).length;$('#pv').textContent=`English: ${x} questions. Malayalam: ${y} questions.`+((x||y)?'':' Nothing found. Use: a numbered question, options A) B) C) D), then a line like Answer: B')}
+async function save(){const id=+$('#ed').value,m=$('#msg');if(!id){m.textContent='Add videos first.';return}
+ const en=parse($('#qz').value),ml=parse($('#qm').value),o={ayah_ar:$('#a').value.trim()||null,ayah_ref:$('#r').value.trim()||null},t=$('#t').value.trim();if(t)o.title=t;
+ const {error}=await sb.from('lessons').update(o).eq('id',id);if(error){m.textContent='Could not save: '+error.message;return}
+ for(const [L,arr] of [['en',en],['ml',ml]]){if(!arr.length)continue;await sb.from('questions').delete().eq('lesson_id',id).eq('lang',L);
+  const {error:e2}=await sb.from('questions').insert(arr.map((x,k)=>({lesson_id:id,lang:L,position:k,q:x.q,options:Array.from(x.options,v=>v||''),answer:x.answer,explanation:x.explanation||null})));
+  if(e2){m.textContent='Saved, but the '+L+' quiz failed: '+e2.message;return}}
+ m.textContent=`Saved. English ${en.length}, Malayalam ${ml.length} questions.`;setTimeout(ls,1000)}
+async function tg(id,v){await sb.from('lessons').update({published:v}).eq('id',id);ls()}
+async function del(id){if(confirm('Delete this day, its quiz and comments?')){await sb.from('lessons').delete().eq('id',id);ls()}}
+/* comments */
+async function cm(){if(!lessons.length){const {data}=await sb.from('lessons').select('*').order('day');lessons=data||[]}
+ cid=cid||lessons.at(-1)?.id;
+ T().innerHTML=`<select onchange="cid=+this.value;lc()">${lessons.map(l=>`<option value=${l.id} ${l.id===cid?'selected':''}>Day ${l.day}</option>`).join('')}</select><div id=cl></div>`;lc()}
+async function lc(){if(!cid){$('#cl').innerHTML='<p class=meta>No lessons yet.</p>';return}
+ const {data}=await sb.from('comments').select('*').eq('lesson_id',cid).order('created_at');const all=data||[];
+ const one=(c,r)=>`<div class="${r?'rp':'cm'} ${c.pinned?'pin':''}" style="${c.hidden?'opacity:.55':''}"><b>${esc(c.name)}</b>${c.is_admin?' <small>(Admin)</small>':''}${c.pinned?' <small>Pinned</small>':''}${c.hidden?' <small>Hidden</small>':''}<p>${esc(c.body)}</p><button class=link onclick="pin(${c.id},${!c.pinned})">${c.pinned?'Unpin':'Pin'}</button><button class=link onclick="hid(${c.id},${!c.hidden})">${c.hidden?'Show':'Hide'}</button><button class=link onclick="rm(${c.id})">Delete</button>${r?'':`<button class=link onclick="rp(${c.id})">Reply</button>`}${r?'':all.filter(y=>y.parent_id===c.id).map(y=>one(y,1)).join('')}</div>`;
+ $('#cl').innerHTML=`<p></p><textarea id=ab rows=2 placeholder="Type here, then tap Reply under a comment, or Post as Admin"></textarea><p><button onclick="rp(null)">Post as Admin</button></p>`+(all.filter(c=>!c.parent_id).map(c=>one(c)).join('')||'<p class=meta>No comments yet.</p>')}
+const up=async(id,o)=>{await sb.from('comments').update(o).eq('id',id);lc()};
+const pin=(id,v)=>up(id,{pinned:v}),hid=(id,v)=>up(id,{hidden:v});
+async function rm(id){if(confirm('Delete this comment?')){await sb.from('comments').delete().eq('id',id);lc()}}
+async function rp(pid){const b=$('#ab').value.trim();if(!b)return;await sb.from('comments').insert({lesson_id:cid,parent_id:pid,name:'Admin',body:b,is_admin:true});lc()}
+/* notes */
+async function nt(){if(!lessons.length){const {data:l}=await sb.from('lessons').select('*').order('day');lessons=l||[]}
+ const {data}=await sb.from('notes').select('*').order('created_at',{ascending:false});const L=Object.fromEntries(lessons.map(l=>[l.id,l.day])),U=p=>sb.storage.from('notes').getPublicUrl(p).data.publicUrl;
+ T().innerHTML=(data||[]).map(n=>`<div class=cm><b>${esc(n.name)}</b> <small>Day ${L[n.lesson_id]??'?'} ${n.approved?'(approved)':'(waiting)'}</small>${n.caption?`<p>${esc(n.caption)}</p>`:''}<p><a href="${U(n.file_path)}" target=_blank rel=noopener>Open ${n.file_type==='application/pdf'?'PDF':'photo'}</a></p>${n.approved?'':`<button class=link onclick="ap(${n.id})">Approve</button>`}<button class=link onclick="dn(${n.id},'${n.file_path}')">Delete</button></div>`).join('')||'<p class=meta>No notes yet.</p>'}
+async function ap(id){await sb.from('notes').update({approved:true}).eq('id',id);nt()}
+async function dn(id,p){if(confirm('Delete this note?')){await sb.storage.from('notes').remove([p]);await sb.from('notes').delete().eq('id',id);nt()}}
+/* learners: everyone who took a quiz, plus people who only joined */
+async function lr(){
+ const [A,B]=await Promise.all([sb.from('learners').select('id,name,created_at,show_board'),sb.from('attempts').select('learner_id,name,score,created_at')]);
+ const P={};(A.data||[]).forEach(l=>P[l.id]={id:l.id,n:l.name,j:l.created_at,show:l.show_board,p:0,q:0,last:null,acct:true});
+ (B.data||[]).forEach(r=>{const x=P[r.learner_id]??={id:r.learner_id,n:r.name,j:null,show:true,p:0,q:0,last:null,acct:false};x.p+=r.score*10;x.q++;if(!x.last||r.created_at>x.last)x.last=r.created_at});
+ const all=Object.values(P),key=n=>n.toLowerCase().replace(/[^\p{L}]/gu,''),g={};all.forEach(x=>(g[key(x.n)]??=[]).push(x));
+ const took=all.filter(x=>x.q>0).sort((a,b)=>b.last>a.last?1:-1),none=all.filter(x=>!x.q);
+ const card=x=>`<div class=cm><b>${esc(x.n)}</b>${key(x.n)&&g[key(x.n)].length>1?' <small class=warn>Possible duplicate</small>':''}${x.acct?'':' <small>Old account</small>'}${x.show?'':' <small>Hidden from scoreboard</small>'}<p class=meta>${x.q?`${x.p} points, ${x.q} quiz${x.q>1?'zes':''}, last active ${D(x.last)}`:'No quizzes yet'}${x.j?`, joined ${D(x.j)}`:''}</p><button class=link onclick="rmL('${x.id}')">Remove</button></div>`;
+ T().innerHTML=`<div class=card><h2>${took.length} took a quiz</h2><p class=meta>${all.length} people in total, ${all.filter(x=>x.acct).length} with accounts.</p></div>`+(took.map(card).join('')||'<p class=meta>No quiz results yet.</p>')+(none.length?`<h3>Joined, no quiz yet (${none.length})</h3>`+none.map(card).join(''):'')}
+async function rmL(id){if(!confirm('Remove this person and all their quiz results? This cannot be undone.'))return;await sb.from('attempts').delete().eq('learner_id',id);await sb.from('learners').delete().eq('id',id);lr()}
+boot();
+</script></body></html>
