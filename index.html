@@ -163,4 +163,4 @@ async function upl(){const f=$('#fl').files[0],m=$('#um');if(!f){m.textContent='
  const {error:e2}=await sb.from('notes').insert({lesson_id:cur.id,learner_id:me.id,name:me.name,caption:$('#cap').value.trim()||null,file_path:p,file_type:f.type});
  m.textContent=e2?'Could not save. Please try again.':'Shared! It will appear after approval.';if(!e2){$('#fl').value='';$('#cap').value=''}}
 paint();boot();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-</script></body></html>
+</script><script src="extra.js"></script></body></html>
