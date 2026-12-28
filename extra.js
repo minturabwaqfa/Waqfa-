@@ -16,3 +16,11 @@ async function toggleBoard(cb){const want=cb.checked,p=prompt('Enter your 4-digi
  const {data}=await sb.rpc('set_board',{p_name:me.name,p_pin:p.trim(),p_show:want});
  if(!data||!data.ok){alert(data&&data.error==='locked'?'Too many tries. Please wait 15 minutes.':'That PIN is not correct.');cb.checked=!want;return}
  board()}
+let dpr=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dpr=e;addTip()});
+function addTip(){if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||localStorage.wm_tip||$('#tip')||!$('#sr'))return;
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ const d=document.createElement('div');d.id='tip';d.className='card';d.style.cssText='margin:0 0 12px;padding:10px 14px;font-size:.9rem';
+ d.innerHTML=(dpr?'<button onclick="instApp()">Add to home screen</button>':ios?'Tip: tap Share, then <b>Add to Home Screen</b> to open this like an app.':'Tip: open your browser menu and choose <b>Add to Home screen</b> to open this like an app.')+' <button class=link onclick="localStorage.wm_tip=1;this.parentNode.remove()">Hide</button>';
+ $('#sr').before(d)}
+async function instApp(){dpr.prompt();await dpr.userChoice;dpr=null;localStorage.wm_tip=1;$('#tip')?.remove()}
+const _home=home;home=function(){_home.apply(this,arguments);addTip()};
