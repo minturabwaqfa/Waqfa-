@@ -92,4 +92,4 @@ async function lr(){
  T().innerHTML=`<div class=card><h2>${took.length} took a quiz</h2><p class=meta>${all.length} people in total, ${all.filter(x=>x.acct).length} with accounts.</p></div>`+(took.map(card).join('')||'<p class=meta>No quiz results yet.</p>')+(none.length?`<h3>Joined, no quiz yet (${none.length})</h3>`+none.map(card).join(''):'')}
 async function rmL(id){if(!confirm('Remove this person and all their quiz results? This cannot be undone.'))return;await sb.from('attempts').delete().eq('learner_id',id);await sb.from('learners').delete().eq('id',id);lr()}
 boot();
-</script></body></html>
+</script><script src="admin-exam.js"></script></body></html>
